@@ -65,6 +65,65 @@ function Notify([string]$title, [string]$body) {
   }
 }
 
+# ---------- Telegram 推播 ----------
+# 電腦右下角的氣球只有人在電腦前才看得到；狀態檔要自己去開。兩者都是「拉」。
+# 推播到手機才是「推」——13 天無聲空轉就是缺這個。
+# 設定檔放 C: 啟動器旁：不在 repo、也不在 Google Drive（Drive 會同步上雲）。
+$TG_ENV = Join-Path $env:USERPROFILE 'Scripts\QueenOfAuctions\telegram.env'
+
+function Read-TelegramEnv {
+  if (-not (Test-Path -LiteralPath $TG_ENV)) { return $null }
+  $cfg = @{}
+  foreach ($ln in [IO.File]::ReadAllLines($TG_ENV)) {
+    if ($ln -match '^\s*([A-Z_]+)\s*=\s*(.*?)\s*$') { $cfg[$Matches[1]] = $Matches[2].Trim('"') }
+  }
+  return $cfg
+}
+
+function Send-Telegram([string]$text) {
+  # 🔴 推播失敗絕不能改變退出碼，也不能讓啟動器當掉——整段吞掉例外，只記 log。
+  try {
+    $cfg = Read-TelegramEnv
+    if (-not $cfg) { L '（沒有 telegram.env，略過手機推播）'; return }
+    if (-not $cfg['TELEGRAM_BOT_TOKEN'] -or -not $cfg['TELEGRAM_CHAT_ID']) {
+      L '（telegram.env 缺 TOKEN 或 CHAT_ID，略過手機推播；先跑 telegram_setup.ps1）'; return
+    }
+    # PowerShell 5.1 預設可能沒開 TLS 1.2，Telegram API 會拒絕連線
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $json  = @{ chat_id = $cfg['TELEGRAM_CHAT_ID']; text = $text; disable_web_page_preview = $true } |
+             ConvertTo-Json -Compress
+    # 5.1 直接把字串當 body 送會用錯編碼，中文變亂碼——自己轉成 UTF-8 位元組
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+    $uri   = 'https://api.telegram.org/bot' + $cfg['TELEGRAM_BOT_TOKEN'] + '/sendMessage'
+    $r = Invoke-RestMethod -Method Post -Uri $uri -Body $bytes `
+           -ContentType 'application/json; charset=utf-8' -TimeoutSec 15
+    if ($r.ok) { L '（手機推播已送出）' } else { L '（Telegram 回應不是 ok）' }
+  } catch {
+    # 例外訊息可能帶著含 token 的網址，不能原樣寫進 log
+    $msg = $_.Exception.Message -replace 'bot\d+:[A-Za-z0-9_-]+', 'bot<token>'
+    L "（手機推播失敗：$msg）"
+  }
+}
+
+function Get-RunSummary([string]$note) {
+  # 從這次的 stats.json／purge.json 讀筆數。讀不到就回空字串，摘要照送。
+  if ($note -notmatch '\.log$') { return '' }
+  $stem = [IO.Path]::GetFileNameWithoutExtension($note)
+  $dir  = 'G:\我的雲端硬碟\ai agent\Queen-of-Auctions\output\pipeline-logs'
+  $add = 0; $upd = 0; $pur = 0
+  try {
+    $s = Get-Content -LiteralPath (Join-Path $dir "$stem.stats.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    # added／updated 跑完是代號陣列；只跑到 dry-run（無異動）時是整數 0
+    $add = if ($s.added -is [array]) { $s.added.Count } elseif ($s.added) { [int]$s.added } else { 0 }
+    $upd = if ($s.updated -is [array]) { $s.updated.Count } elseif ($s.updated) { [int]$s.updated } else { 0 }
+  } catch { }
+  try {
+    $p = Get-Content -LiteralPath (Join-Path $dir "$stem.purge.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($p.done) { $pur = [int]$p.purge }
+  } catch { }
+  return "新增 $add｜更新 $upd｜清除 $pur"
+}
+
 function Finish([int]$code, [string]$note) {
   $why = switch ($code) {
     0   { '成功或無異動' }
@@ -79,6 +138,14 @@ function Finish([int]$code, [string]$note) {
   $mark = if ($code -eq 0) { 'OK' } else { 'FAILED' }
   $txt = "{0}  {1}  exit={2}  {3}  {4}" -f `
     (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $mark, $code, $why, $note
+
+  # 🔴 -DryRun 是有人在電腦前測試：不寫狀態檔、不推播。
+  # 否則排程失敗後跑一次 -DryRun，就會用 OK 蓋掉真正的 FAILED（產線端 11/25 已同樣處理）。
+  if ($DryRun) {
+    L "（-DryRun：不寫狀態檔、不推播）$why"
+    exit $code
+  }
+
   [IO.File]::WriteAllText((Join-Path $LOCAL 'LAST-RESULT.txt'), $txt, (New-Object Text.UTF8Encoding $false))
 
   # 再寫一份到 repo 內。
@@ -95,11 +162,23 @@ function Finish([int]$code, [string]$note) {
     L "（狀態檔寫不進 G:：$($_.Exception.Message)）"   # exit 245 時本來就可能寫不進去
   }
 
+  $now  = Get-Date -Format 'yyyy-MM-dd HH:mm'
+  $mins = if ($t0) { " 耗時 $([int]((Get-Date) - $t0).TotalMinutes) 分" } else { '' }
+
   if ($code -ne 0) {
     L "❌ $why"
+    # 手機先推（Notify 會停 30 秒讓氣球顯示）
+    Send-Telegram ("🔴 法拍上架產線失敗`n原因：$why`n退出碼：$code`n時間：$now$mins`n`n下一步：跟 Claude Code 說「檢查排程」")
     Notify '法拍上架產線失敗' "$why`n退出碼 $code`n`n下一步：跟 Claude Code 說「檢查排程」`n紀錄：$LLOG"
   } else {
     L "✅ $why"
+    # 成功摘要兼作心跳：每週三、六固定收到一則。沒收到＝排程根本沒跑。
+    # 不想收成功通知就在 telegram.env 寫 NOTIFY_SUCCESS=0。
+    $cfg = Read-TelegramEnv
+    if (-not $cfg -or $cfg['NOTIFY_SUCCESS'] -ne '0') {
+      $sum = Get-RunSummary $note
+      Send-Telegram ("✅ 法拍上架產線完成`n$sum`n時間：$now$mins`n`nhttps://taiwan2531-web.github.io/Queen-of-Auctions/104woo.html")
+    }
   }
   exit $code
 }

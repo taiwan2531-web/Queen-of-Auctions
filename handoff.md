@@ -18,6 +18,21 @@
 - `purge_expired.py` 的核對改成**不信任 `git status`**
 - 雲端語音 workflow 改為只能手動觸發
 
+## 📱 排程結果會推到手機（Telegram，2026-12-14 起）
+
+每次排程跑完，啟動器會推一則訊息到 Telegram：
+
+- **失敗**：`🔴 法拍上架產線失敗`＋原因、退出碼、下一步
+- **成功**：`✅ 法拍上架產線完成`＋新增／更新／清除筆數與耗時
+
+🔴 **成功摘要兼作心跳。週三、六過了中午還沒收到任何訊息＝排程根本沒跑**
+（電腦沒開、沒登入、或工作排程器出事）——這是失敗通知抓不到的情況。
+
+- 設定檔 `%USERPROFILE%\Scripts\QueenOfAuctions\telegram.env`：**不在 repo、不在 Google Drive、不在任何備份**
+- 第一次設定或換電腦：照 `telegram_setup.ps1` 檔頭的說明做，token 由你自己貼，腳本只找 chat_id 並送測試訊息
+- 不想收成功通知：`telegram.env` 改 `NOTIFY_SUCCESS=0`（但就失去心跳）
+- 推播失敗**不會**改變退出碼，只會在啟動器 log 記一行；`-DryRun` 不推播也不寫狀態檔
+
 ## 🔔 開工第一件事：看上次排程的結果
 
 ```powershell

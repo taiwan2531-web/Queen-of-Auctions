@@ -49,3 +49,7 @@ dist/
 *.wav
 temp_*
 temp_speech.mp3
+
+# Telegram 推播的 token 與 chat_id。正本在 %USERPROFILE%\Scripts\QueenOfAuctions\，
+# 不該出現在 repo；這行是防呆，萬一有人複製進來也不會被 commit。
+telegram.env
