@@ -132,7 +132,7 @@ html.expired .voice-fab{display:none}
       <h3>📝 重要注意事項</h3>
       <ol class="notes">
         <li><b>下架規則：</b>本物件於拍賣日（2027-01-13）開標後 3 小時，即自動顯示「本物件已到期下架」。</li>
-        <li><b>拍賣規則：</b>法拍資訊一切以法院公告為準。此物件為<b>不點交</b>，因此無法進入屋內看屋。</li>
+        <li><b>拍賣規則：</b>法拍資訊一切以法院公告為準。此物件點交狀態為<b>部份點交、部份不點交</b>，詳情請洽慧瑜。</li>
         <li><b>投標時限：</b>投標有日期限制，請於開標日前完成投標準備；<b>未得標免付費</b>。</li>
       </ol>
     </div>
@@ -171,6 +171,7 @@ html.expired .voice-fab{display:none}
   au.addEventListener("error",function(){useTTS=true;});
   btn.addEventListener("click",function(e){
     e.stopPropagation();
+    started=true;cleanup();   // 使用者已自己操作按鈕，之後點頁面不再自動播
     if(playing){stopAll();}else{playAudioOrTTS();}
   });
   var started=false;
@@ -180,7 +181,9 @@ html.expired .voice-fab{display:none}
     if(started)return;
     au.play().then(function(){
       started=true;setUI(true);cleanup();
-    }).catch(function(){
+    }).catch(function(err){
+      // 被瀏覽器擋下自動播放：保留監聽，等第一次點擊再播克隆語音，不要改用機器音
+      if(err&&err.name==="NotAllowedError")return;
       if("speechSynthesis" in window){speak();started=true;cleanup();}
     });
   }

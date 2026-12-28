@@ -171,6 +171,7 @@ html.expired .voice-fab{display:none}
   au.addEventListener("error",function(){useTTS=true;});
   btn.addEventListener("click",function(e){
     e.stopPropagation();
+    started=true;cleanup();   // 使用者已自己操作按鈕，之後點頁面不再自動播
     if(playing){stopAll();}else{playAudioOrTTS();}
   });
   var started=false;
@@ -180,7 +181,9 @@ html.expired .voice-fab{display:none}
     if(started)return;
     au.play().then(function(){
       started=true;setUI(true);cleanup();
-    }).catch(function(){
+    }).catch(function(err){
+      // 被瀏覽器擋下自動播放：保留監聽，等第一次點擊再播克隆語音，不要改用機器音
+      if(err&&err.name==="NotAllowedError")return;
       if("speechSynthesis" in window){speak();started=true;cleanup();}
     });
   }

@@ -10,6 +10,10 @@
 用法：
   python local_voice_batch.py            # 全部補完
   python local_voice_batch.py --limit 5  # 只做 5 筆（試跑）
+  python local_voice_batch.py --codes-file list.txt
+      # 重新生成清單上的物件（空白或換行分隔），已有 voice.mp3 也會重做。
+      # 講稿改了要換語音時用這個：新檔生成成功才覆蓋，不必先刪舊檔，
+      # 中途失敗或中斷時線上仍是舊語音，不會變成沒有語音。
 """
 import os, re, sys, time, subprocess, argparse
 
@@ -33,6 +37,7 @@ FFMPEG = _FF[-1] if _FF else "ffmpeg"
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--limit", type=int, default=0, help="只處理前 N 筆（0=全部）")
+ap.add_argument("--codes-file", help="重新生成清單上的物件，已有語音也覆蓋（依清單順序）")
 ap.add_argument("--no-push", action="store_true", help="只 commit 不 push")
 args = ap.parse_args()
 
@@ -45,9 +50,15 @@ def git(*a, check=True):
     return r
 
 
-# 找出缺語音的物件（依代號排序）
+# 找出缺語音的物件（依代號排序）；有 --codes-file 就改用清單
 targets = []
-for name in sorted(os.listdir(REPO)):
+if args.codes_file:
+    targets = open(args.codes_file, encoding="utf-8").read().split()
+    bad = [c for c in targets if not re.fullmatch(r"w\d+", c)
+           or not os.path.exists(os.path.join(REPO, c, "index.html"))]
+    if bad:
+        sys.exit(f"清單裡有不存在的物件：{bad[:10]}")
+for name in [] if args.codes_file else sorted(os.listdir(REPO)):
     if not re.fullmatch(r"w\d+", name):
         continue
     d = os.path.join(REPO, name)
@@ -94,15 +105,20 @@ for i, code in enumerate(targets, 1):
         tmp_wav = os.path.join(folder, "_tmp.wav")
         sf.write(tmp_wav, wav, sr)
 
+        # 先寫暫存檔、成功才換上去：重新生成時舊語音會留到最後一刻
         mp3 = os.path.join(folder, "voice.mp3")
+        tmp_mp3 = os.path.join(folder, "_tmp.mp3")
         ff = subprocess.run([FFMPEG, "-y", "-i", tmp_wav, "-codec:a", "libmp3lame",
-                             "-qscale:a", "2", mp3], capture_output=True)
+                             "-qscale:a", "2", tmp_mp3], capture_output=True)
         os.remove(tmp_wav)
-        if ff.returncode != 0 or not os.path.exists(mp3):
+        if ff.returncode != 0 or not os.path.exists(tmp_mp3):
+            if os.path.exists(tmp_mp3):
+                os.remove(tmp_mp3)
             print(f"[{i}/{len(targets)}] {code} ❌ mp3 轉檔失敗")
             failed.append((code, "ffmpeg"))
             continue
 
+        os.replace(tmp_mp3, mp3)
         done += 1
         el = time.time() - t1
         avg = (time.time() - started) / done
