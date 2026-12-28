@@ -90,6 +90,7 @@ nav.views a.active{background:var(--brand); color:#fff}
 .controls input[type=text]{flex:1 1 200px; min-width:160px}
 .controls input[type=number]{width:92px}
 .controls select{max-width:150px}
+.controls #sort{max-width:none}
 input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible{
   outline:2px solid var(--accent); outline-offset:1px;
 }
@@ -141,6 +142,17 @@ button.reset:hover{color:var(--ink); border-color:var(--muted)}
 .dday.near{background:var(--warn-bg); color:var(--warn)}
 .dday.later{background:var(--chip); color:var(--muted)}
 .enter{margin-top:auto; padding-top:4px; text-align:right; font-size:13px; font-weight:700; color:var(--accent)}
+.more-row{text-align:center; margin:20px 0 0}
+button.more{
+  border:1px solid var(--accent); background:var(--surface); color:var(--accent); border-radius:999px;
+  min-height:48px; padding:10px 28px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit;
+}
+/* 篩選面板：桌機攤平在工具列裡，手機收合成一顆按鈕（見下方 max-width:640px） */
+.fpanel{display:contents}
+button.fbtn{
+  display:none; border:1px solid var(--accent); background:var(--surface); color:var(--accent);
+  border-radius:6px; padding:8px 14px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit;
+}
 .empty{text-align:center; color:var(--muted); padding:60px 0; font-size:15px}
 footer.site{
   margin-top:48px; border-top:1px solid var(--line); padding-top:20px;
@@ -270,9 +282,33 @@ ol.notes b{color:var(--bad)}
   .brand-hero .cta{margin-left:0}
 }
 @media (max-width:640px){
-  .toolbar{position:static}
+  .toolbar{position:static; padding:12px 0 8px; margin-bottom:12px}
   .grid{grid-template-columns:1fr}
   .controls select{flex:1 1 46%; max-width:none}
+  /* 16px 以下 iOS 點輸入框會自動放大頁面；44px 是手指好按的高度 */
+  .controls input[type=text], .controls input[type=number], .controls select{font-size:16px; min-height:44px}
+  button.reset{min-height:44px}
+  /* 顧客版第一屏要看得到物件：抬頭、人像、篩選都壓到最小 */
+  .wrap{padding:0 16px 48px}
+  header.site{padding:10px 0 8px}
+  .topbar{display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 8px}
+  .topbar > div{display:contents}
+  .topbar .eyebrow{letter-spacing:.12em}
+  .topbar h1{grid-column:1 / -1; grid-row:2; margin:0; font-size:20px}
+  nav.views{margin:0; gap:6px}
+  nav.views a{padding:5px 12px; font-size:12px}
+  .brand-hero{margin:10px 0 0; padding:10px 14px 12px; gap:10px 12px}
+  .brand-hero img{width:58px; height:74px; object-fit:cover; object-position:top}
+  .brand-hero > div:nth-child(2){flex:1; min-width:0}
+  .brand-hero .t1{font-size:17px}
+  .brand-hero .t2{font-size:12.5px; line-height:1.5}
+  .brand-hero .cta{flex:1 1 100%}
+  .brand-hero .cta a{flex:1; text-align:center; padding:11px 8px; font-size:15px}
+  .controls #q{flex:1 1 0; min-width:0}
+  button.fbtn{display:block; min-height:44px}
+  .controls .fpanel{display:none}
+  .controls.open .fpanel{display:flex; flex:1 1 100%; flex-wrap:wrap; gap:8px; align-items:center}
+  .count{margin-top:6px}
   .stat{flex:1 1 40%}
 }
 @media (prefers-reduced-motion: no-preference){
@@ -323,6 +359,10 @@ const app = $('app');
 const LS_ADD = 'qa_added', LS_EDIT = 'qa_edits', LS_FLAG = 'qa_flags';
 function lsGet(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }
 function lsSet(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
+/* 本分頁的暫存（關掉分頁就清空）；存取被瀏覽器封鎖時當作沒有，不可讓頁面壞掉 */
+function ssGet(k){ try{ return JSON.parse(sessionStorage.getItem(k)); }catch(e){ return null; } }
+function ssSet(k, v){ try{ sessionStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function ssDel(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
 let DATA = [];
 function rebuild(){
   const edits = lsGet(LS_EDIT, {});
@@ -455,7 +495,26 @@ function defaultSort(list){
     ((y.city==='高雄市')?1:0) - ((x.city==='高雄市')?1:0) ||
     (x.dateISO ?? '9999').localeCompare(y.dateISO ?? '9999'));
 }
-const custState = {q:'', city:'', dist:'', type:'', auc:'', hand:'', pMin:'', pMax:'', sort:'default'};
+function hasPhoto(i){ return /photo\.jpg$/.test(i.img || ''); }   // 沒有實景照的物件用 map.jpg
+function custSort(list){
+  // 顧客版預設：高雄市優先 → 有實景照的在前 → 開標日近 → 遠
+  return [...list].sort((x,y)=>
+    ((y.city==='高雄市')?1:0) - ((x.city==='高雄市')?1:0) ||
+    (hasPhoto(y)?1:0) - (hasPhoto(x)?1:0) ||
+    (x.dateISO ?? '9999').localeCompare(y.dateISO ?? '9999'));
+}
+const CUST_EMPTY = {q:'', city:'', dist:'', type:'', auc:'', hand:'', pMin:'', pMax:'', sort:'default'};
+/* 篩選條件存在 sessionStorage：物件頁是獨立網頁，按「回物件總覽」會整頁重載 */
+const SS_CUST = 'qa_cust', SS_BACK = 'qa_back', SS_LIST = 'qa_list';
+const custState = Object.assign({}, CUST_EMPTY);
+{
+  const saved = ssGet(SS_CUST) || {};
+  Object.keys(CUST_EMPTY).forEach(k=>{ if(typeof saved[k] === 'string') custState[k] = saved[k]; });
+}
+const PAGE_SIZE = 24;        // 一次顯示幾張卡片
+let custShown = PAGE_SIZE;   // 目前顯示到第幾張
+let custList = [];           // 目前篩選結果（已排序）
+let custOpen = false;        // 手機篩選面板是否展開
 function custView(){
   const opts = (values, cur) => values.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v)}</option>`).join('');
   const dists = [...new Set(DATA.filter(i=>!custState.city || i.city===custState.city).map(i=>i.dist).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-TW'));
@@ -472,8 +531,10 @@ function custView(){
     </div>
   </div>
   <div class="toolbar">
-    <div class="controls">
+    <div class="controls${custOpen ? ' open' : ''}" id="controls">
       <input type="text" id="q" placeholder="搜尋地址、社區、法院案號…" aria-label="關鍵字搜尋" value="${esc(custState.q)}">
+      <button type="button" class="fbtn" id="fToggle" aria-expanded="${custOpen}" aria-controls="fPanel">篩選</button>
+      <div class="fpanel" id="fPanel">
       <select id="fCity" aria-label="縣市"><option value="">全部縣市</option>${opts(cities, custState.city)}</select>
       <select id="fDist" aria-label="行政區"><option value="">全部行政區</option>${opts(dists, custState.dist)}</select>
       <select id="fType" aria-label="類型"><option value="">全部類型</option>${opts([...new Set(DATA.map(i=>i.type).filter(Boolean))], custState.type)}</select>
@@ -484,7 +545,7 @@ function custView(){
         <input type="number" id="pMax" placeholder="最高" min="0" aria-label="最高底價（萬）" value="${esc(custState.pMax)}">萬
       </span>
       <select id="sort" aria-label="排序">
-        <option value="default"${custState.sort==='default'?' selected':''}>高雄市優先＋開標日</option>
+        <option value="default"${custState.sort==='default'?' selected':''}>推薦（高雄市、有實景照優先）</option>
         <option value="date"${custState.sort==='date'?' selected':''}>開標日 近 → 遠</option>
         <option value="priceAsc"${custState.sort==='priceAsc'?' selected':''}>底價 低 → 高</option>
         <option value="priceDesc"${custState.sort==='priceDesc'?' selected':''}>底價 高 → 低</option>
@@ -492,10 +553,12 @@ function custView(){
         <option value="bldDesc"${custState.sort==='bldDesc'?' selected':''}>建坪 大 → 小</option>
       </select>
       <button class="reset" id="reset">清除條件</button>
+      </div>
     </div>
     <div class="count" id="count"></div>
   </div>
   <div class="grid" id="grid"></div>
+  <div class="more-row" id="moreRow" hidden><button type="button" class="more" id="more"></button></div>
   <div class="empty" id="empty" hidden>沒有符合條件的物件，請調整篩選條件。</div>`;
   ['q','fCity','fDist','fType','fAuc','fHand','pMin','pMax','sort'].forEach(id=>{
     $(id).addEventListener('input', readCust);
@@ -503,16 +566,53 @@ function custView(){
   });
   $('fCity').addEventListener('change', ()=>{ custState.dist=''; custView(); });
   $('reset').addEventListener('click', ()=>{
-    Object.assign(custState,{q:'',city:'',dist:'',type:'',auc:'',hand:'',pMin:'',pMax:'',sort:'default'});
+    Object.assign(custState, CUST_EMPTY);
     custView();
   });
-  renderCards();
+  $('fToggle').addEventListener('click', ()=>{
+    custOpen = !custOpen;
+    $('controls').classList.toggle('open', custOpen);
+    $('fToggle').setAttribute('aria-expanded', custOpen);
+  });
+  $('more').addEventListener('click', ()=>{
+    const from = custShown;
+    custShown += PAGE_SIZE;
+    $('grid').insertAdjacentHTML('beforeend', custList.slice(from, custShown).map(cardHtml).join(''));
+    updateMore();
+    const first = $('grid').children[from];
+    if(first) first.focus({preventScroll:true});   // 鍵盤使用者接著從新的第一張開始
+  });
+  $('grid').addEventListener('click', openCard);
+  $('grid').addEventListener('keydown', e=>{ if(e.key==='Enter') openCard(e); });
+
+  // 從物件頁回來：顯示到原本那麼多張，並捲回剛才點的那張
+  const back = ssGet(SS_BACK);
+  ssDel(SS_BACK);
+  readCust(back && back.shown);   // 以畫面上實際選到的值為準（存的行政區可能已經沒有物件）
+  if(back){
+    const el = $('grid').querySelector(`.card[data-id="${Number(back.id)}"]`);
+    if(el) window.scrollBy(0, el.getBoundingClientRect().top - back.top);
+  }
 }
-function readCust(){
+/* 點卡片：記下位置與目前清單，物件頁的「上／下物件」會照這份清單走（swipe-nav.js） */
+function openCard(e){
+  const el = e.target.closest('.card');
+  if(!el) return;
+  const it = DATA.find(x=>String(x.id) === el.dataset.id);
+  ssSet(SS_BACK, {id:it.id, top:el.getBoundingClientRect().top, shown:custShown});
+  ssSet(SS_LIST, custList.filter(i=>i.code && i.page).map(i=>[i.code, name(i), i.dateISO, i.time]));
+  if(it.page) location.href = it.page;           // 靜態物件頁（含克隆語音）
+  else location.hash = '#/item/' + it.id;        // 手動上架物件用頁內詳細頁
+}
+function readCust(shown){
   Object.assign(custState,{
     q:$('q').value, city:$('fCity').value, dist:$('fDist').value, type:$('fType').value,
     auc:$('fAuc').value, hand:$('fHand').value, pMin:$('pMin').value, pMax:$('pMax').value, sort:$('sort').value
   });
+  ssSet(SS_CUST, custState);
+  const n = ['city','dist','type','auc','hand'].filter(k=>custState[k]).length + (custState.pMin || custState.pMax ? 1 : 0);
+  $('fToggle').textContent = n ? `篩選（${n}）` : '篩選';
+  custShown = typeof shown === 'number' ? shown : PAGE_SIZE;   // 事件處理也會呼叫這裡，傳進來的是 Event
   renderCards();
 }
 function filterSort(list, s){
@@ -533,7 +633,7 @@ function filterSort(list, s){
     return true;
   });
   const nul = v => (v == null || v === '') ? Infinity : Number(v);
-  if(s.sort === 'default')   out = defaultSort(out);
+  if(s.sort === 'default')   out = custSort(out);
   if(s.sort === 'date')      out.sort((x,y)=>(x.dateISO ?? '9999').localeCompare(y.dateISO ?? '9999'));
   if(s.sort === 'priceAsc')  out.sort((x,y)=>nul(x.price) - nul(y.price));
   if(s.sort === 'priceDesc') out.sort((x,y)=>(Number(y.price) || -1) - (Number(x.price) || -1));
@@ -543,8 +643,18 @@ function filterSort(list, s){
 }
 function renderCards(){
   const live = DATA.filter(i=>!isDelisted(i));
-  const list = filterSort(live, custState);
-  $('grid').innerHTML = list.map(i=>{
+  custList = filterSort(live, custState);
+  $('grid').innerHTML = custList.slice(0, custShown).map(cardHtml).join('');
+  $('empty').hidden = custList.length > 0;
+  $('count').innerHTML = `符合條件 <b>${custList.length}</b> 件 / 上架中 ${live.length} 件`;
+  updateMore();
+}
+function updateMore(){
+  const rest = custList.length - custShown;
+  $('moreRow').hidden = rest <= 0;
+  if(rest > 0) $('more').textContent = `再看 ${Math.min(PAGE_SIZE, rest)} 件（還有 ${rest} 件）`;
+}
+function cardHtml(i){
     const specs = [];
     if(i.bld != null && i.bld !== '')  specs.push(`<span>建坪 <b>${i.bld}</b> 坪</span>`);
     if(i.land != null && i.land !== '') specs.push(`<span>地坪 <b>${i.land}</b> 坪</span>`);
@@ -572,18 +682,6 @@ function renderCards(){
         <div class="enter">查看詳細頁 →</div>
       </div>
     </article>`;
-  }).join('');
-  $('empty').hidden = list.length > 0;
-  $('count').innerHTML = `符合條件 <b>${list.length}</b> 件 / 上架中 ${live.length} 件`;
-  document.querySelectorAll('.card').forEach(el=>{
-    const go = ()=>{
-      const it = DATA.find(x=>String(x.id) === el.dataset.id);
-      if(it && it.page) location.href = it.page;      // 靜態物件頁（含克隆語音）
-      else location.hash = '#/item/' + el.dataset.id; // 手動上架物件用頁內詳細頁
-    };
-    el.addEventListener('click', go);
-    el.addEventListener('keydown', e=>{ if(e.key==='Enter') go(); });
-  });
 }
 
 /* ===================== 管理版 ===================== */
@@ -1044,6 +1142,8 @@ function route(){
   else { lastList = 'cust'; custView(); }
 }
 window.addEventListener('hashchange', route);
+// 瀏覽器「上一頁」直接還原整頁時，位置本來就對，清掉暫存以免下次重新整理又跳過去
+window.addEventListener('pageshow', e=>{ if(e.persisted) ssDel(SS_BACK); });
 if(window.speechSynthesis) speechSynthesis.getVoices();
 route();
 </script>
