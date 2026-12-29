@@ -127,12 +127,11 @@ function Save-Jpeg([System.Drawing.Bitmap]$Bmp, [string]$Path, [int]$Quality) {
   $ps.Dispose()
 }
 
-# 1821.0 -> "1,821"；123.1 -> "123.1"
+# 1821.0 -> "1,821"；123.1 -> "123.1"；289.34 -> "289.34"（不可捨去，會低於實際底價）
 function Format-Price($P) {
   if ($null -eq $P -or "$P" -eq '') { return $null }
   $n = [double]$P
-  if ([Math]::Abs($n - [Math]::Round($n)) -lt 0.05) { return ([int][Math]::Round($n)).ToString('N0') }
-  return $n.ToString('N1')
+  return $n.ToString('#,##0.##')
 }
 
 # ===== 方案 A：右下角價格牌 =====
