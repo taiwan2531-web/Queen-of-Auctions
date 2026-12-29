@@ -35,6 +35,10 @@ $CARD_W = 660;  $CARD_H = 340     # 卡片 330x170 的 2 倍
 $HERO_W = 1422; $HERO_H = 840     # 物件頁 948x560 的 1.5 倍
 $FONT_FAMILY = 'Microsoft JhengHei'
 
+# 廣告必須標示的經紀業資訊（不動產經紀業管理條例第 21 條第 2 項要求註明經紀業名稱）
+$FIRM   = '一零四高欣仲介經紀有限公司　統一編號 13197081'
+$BROKER = '不動產經紀人 鄭淑靜(96)高市字第0330號'
+
 $BRAND = [System.Drawing.Color]::FromArgb(237,   0,  74, 173)  # #004AAD 93%
 $GOLD  = [System.Drawing.Color]::FromArgb(255, 255, 211,  92)  # #FFD35C
 $WHITE = [System.Drawing.Color]::White
@@ -176,11 +180,11 @@ function Draw-BadgeA([System.Drawing.Graphics]$G, [int]$W, [int]$H, [string]$Pri
 }
 
 # ===== 方案 B：底部漸層大字（靠右，避開左下角的慧瑜人像）=====
-function Draw-BandB([System.Drawing.Graphics]$G, [int]$W, [int]$H, [string]$Price, [string]$Sub) {
+function Draw-BandB([System.Drawing.Graphics]$G, [int]$W, [int]$H, [string]$Price, [string]$Sub, [string]$When) {
   # 逐列自己算 alpha。GDI+ 的 LinearGradientBrush 不照 ColorBlend 的 Positions 走，
   # 會壓得比預期黑很多；這裡直接線性內插三個色停，對齊 CSS：
   #   transparent -> rgba(0,0,0,.50) @58% -> rgba(0,0,0,.82) @100%
-  $bandH = [int]($H * 0.42)
+  $bandH = [int]($H * 0.52)
   $top = $H - $bandH
   for ($y = 0; $y -lt $bandH; $y++) {
     $t = $y / [double]($bandH - 1)
@@ -194,12 +198,20 @@ function Draw-BandB([System.Drawing.Graphics]$G, [int]$W, [int]$H, [string]$Pric
   $fNum = New-Font 108
   $fU   = New-Font 42
   $fSub = New-Font 26
+  $fWhen = New-Font 46
+  $fFirm = New-Font 23
   try {
     $track = 4.0; $margin = 34.0; $gapNU = 8.0
     $rx = $W - $margin
 
-    # 由下往上排：副標 -> 數字 -> 標籤
-    $subY = $H - $margin - $fSub.Height
+    # 由下往上排：經紀人 -> 公司 -> 副標 -> 數字 -> 標籤 -> 拍次與開標日
+    # 底部留 52px：FB／LINE 縮圖比例較扁，上下各會裁掉約 47px，公司名稱不能被裁掉
+    $brokerY = $H - 52 - $fFirm.Height
+    $firmY = $brokerY - $fFirm.Height - 1
+    Draw-Shadowed $G $BROKER $fFirm $WHITE ($rx - (Measure-Text $G $BROKER $fFirm)) $brokerY 2
+    Draw-Shadowed $G $FIRM   $fFirm $WHITE ($rx - (Measure-Text $G $FIRM   $fFirm)) $firmY 2
+
+    $subY = $firmY - $fSub.Height - 6
     if ($Sub) { Draw-Shadowed $G $Sub $fSub $LGREY ($rx - (Measure-Text $G $Sub $fSub)) $subY 2 }
 
     $wNum = Measure-Text $G $Price $fNum
@@ -210,7 +222,17 @@ function Draw-BandB([System.Drawing.Graphics]$G, [int]$W, [int]$H, [string]$Pric
 
     $wLb = Measure-Tracked $G '拍賣底價' $fLb $track
     Draw-Tracked $G '拍賣底價' $fLb $LGREY ($rx - $wLb) ($numY - $fLb.Height + 4) $track
-  } finally { $fLb.Dispose(); $fNum.Dispose(); $fU.Dispose(); $fSub.Dispose() }
+    if ($When) {
+      # 地圖底圖很亮，這一行在漸層最淡處，墊深藍底牌才看得清楚
+      $wWhen = Measure-Text $G $When $fWhen
+      $whenY = $numY - $fLb.Height - $fWhen.Height - 10
+      $path = New-RoundedPath ($rx - $wWhen - 36) ($whenY - 7) ($wWhen + 36) ($fWhen.Height + 12) 12
+      $brush = New-Object System.Drawing.SolidBrush -ArgumentList $BRAND
+      $G.FillPath($brush, $path)
+      Draw-Text $G $When $fWhen $GOLD ($rx - $wWhen - 18) $whenY
+      $brush.Dispose(); $path.Dispose()
+    }
+  } finally { $fLb.Dispose(); $fNum.Dispose(); $fU.Dispose(); $fSub.Dispose(); $fWhen.Dispose(); $fFirm.Dispose() }
 }
 
 # ===== 讀 BASE_ITEMS =====
@@ -254,6 +276,11 @@ foreach ($it in $items) {
   $unit = Get-Prop $it 'unit'
   $sub = if ($null -ne $unit -and "$unit" -ne '') { "單價 $unit 萬/坪" } else { '' }
 
+  # 拍次＋開標日：「第三拍　2027/1/13 開標」。底價只對這一拍有效，兩者必須一起出現
+  $iso = [string](Get-Prop $it 'dateISO')
+  $day = if ($iso -match '^(\d{4})-(\d{2})-(\d{2})$') { "$($Matches[1])/$([int]$Matches[2])/$([int]$Matches[3]) 開標" } else { '' }
+  $when = (@([string](Get-Prop $it 'auc'), $day) | Where-Object { $_ }) -join '　'
+
   $img = [System.Drawing.Image]::FromFile($src)
   try {
     foreach ($job in @(
@@ -265,7 +292,7 @@ foreach ($it in $items) {
       $g.SmoothingMode     = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
       $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAlias
       if ($job.Style -eq 'A') { Draw-BadgeA $g $job.W $job.H $price }
-      else                    { Draw-BandB  $g $job.W $job.H $price $sub }
+      else                    { Draw-BandB  $g $job.W $job.H $price $sub $when }
       $g.Dispose()
       Save-Jpeg $bmp $job.Out $job.Q
       $bmp.Dispose()

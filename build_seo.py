@@ -3,7 +3,8 @@
 搜尋引擎用的網站地圖與物件頁摘要
 ==================================
 1. 每張物件頁的 <head> 補上 description、canonical、og:url
-   （搜尋結果顯示的摘要；內容取自 104woo.html 的 BASE_ITEMS，不另外編寫）
+   （搜尋結果顯示的摘要；內容取自 104woo.html 的 BASE_ITEMS，不另外編寫），
+   並改寫 og:description（分享時的文字：拍次、開標日、底價、經紀業資訊）
 2. 產生 sitemap.xml：總覽頁＋所有尚未開標的物件頁
 
 可重複執行：內容沒變就不寫檔。上架或就地更新會整頁重寫物件頁，
@@ -27,6 +28,10 @@ SITE = "https://taiwan2531-web.github.io/Queen-of-Auctions/"
 DRY = "--dry-run" in sys.argv
 BLOCK = re.compile(r"\n<!-- seo -->\n.*?\n<!-- /seo -->", re.S)
 ANCHOR = re.compile(r'<meta property="og:image" content="[^"]*">')
+OG_DESC = re.compile(r'<meta property="og:description" content="[^"]*">')
+# 廣告必須註明經紀業名稱（不動產經紀業管理條例第 21 條第 2 項）；圖片上的同一段文字在 burn_price.ps1
+FIRM = "一零四高欣仲介經紀有限公司"
+FIRM_FULL = f"{FIRM}（統一編號 13197081）｜不動產經紀人 鄭淑靜(96)高市字第0330號"
 
 
 def read(path):
@@ -60,7 +65,18 @@ def describe(it):
         bits.append(f"建坪 {number(it['bld'])} 坪")
     if it.get("hand"):
         bits.append(it["hand"])
-    return "，".join(bits) + "。法拍女王陳慧瑜專業代標，電話 0917-270-656。"
+    return "，".join(bits) + f"。{FIRM} 陳慧瑜專業代標，電話 0917-270-656。"
+
+
+def share_text(it):
+    """LINE／FB 分享時縮圖下方的文字。底價只對這一拍有效，拍次與開標日排最前面。"""
+    y, m, d = it["dateISO"].split("-")
+    bits = [f"{it['auc']} {y}/{int(m)}/{int(d)} 開標"]
+    if it.get("price"):
+        bits.append(f"底價 {number(it['price'])} 萬")
+    if it.get("hand"):
+        bits.append(it["hand"])
+    return "｜".join(bits + [FIRM_FULL])
 
 
 def main():
@@ -83,7 +99,9 @@ def main():
             f'<meta property="og:url" content="{url}">',
             "<!-- /seo -->"])
         text, n = ANCHOR.subn(lambda m: m.group(0) + block, text, count=1)
-        if n != 1:
+        og = f'<meta property="og:description" content="{html.escape(share_text(it))}">'
+        text, n2 = OG_DESC.subn(lambda m: og, text, count=1)
+        if n != 1 or n2 != 1:
             broken.append(it["code"])
             continue
         if write_if_changed(page, text):
