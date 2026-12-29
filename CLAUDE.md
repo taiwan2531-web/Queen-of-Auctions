@@ -14,7 +14,6 @@
 ### 專案結構
 * `index.html`：物件總覽首頁。自動隱藏已過期的卡片。
 * `publisher.html`：發布與管理（下架）物件的網頁工具。
-* `google8acc266487c5127a.html`：Google Search Console 的擁有權驗證檔，🔴 不可刪除或改名（刪了會失去驗證）。
 * `template.html`：物件網頁的 HTML 模板，包含 `{{PLACEHOLDERS}}` 供發布工具替換。
 * `[物件代號]/`：發布後產生的物件資料夾（代號為 `wNNN`），內含：
   * `index.html`：物件頁
@@ -160,6 +159,10 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
    * **為什麼是 30 天**：留久一點，流標重新排拍時才比對得到案號、才能就地更新而不換短網址。
      一拍到二拍實測間隔約 21～35 天，爬蟲每 8～11 天跑一次，30 天足以涵蓋。
      過期物件本來就被 `delist.js` 藏起來不會出現在總覽，留著只佔空間、不影響版面。
+
+### 搜尋引擎
+`sitemap.xml` 由 `build_seo.py` 產生，在 Google Search Console 提交過一次即可，之後 Google 會自己回來讀。
+`google8acc266487c5127a.html` 是 Search Console 的擁有權驗證檔，🔴 不可刪除或改名（刪了會失去驗證）。
 
 ### 管理版密碼
 `104woo.html` 只存加鹽雜湊（`ADMIN_PW`）。更換請跑 `python set_admin_password.py`，不要手改。
