@@ -189,6 +189,11 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
 會記錄瀏覽量與 `line_click`／`phone_click`／`voice_play`（帶物件代號）。只在正式網址執行，管理版不計入。
 🔴 啟用時要同時在總覽頁尾加上使用 Google Analytics 與 Cookie 的說明。換網域時 `track.js` 的 `HOST` 也要改。
 
+### 推廣貼文草稿
+`python make_posts.py` 依主題挑物件，產生貼文與配圖到 `output/`（不進版控，也不會自動貼出，由使用者自己貼）。
+🔴 **每次要貼之前都重跑**，底價與拍次每週三、六會變。只挑有點交、建物持分全、照片分類表裡可用的物件；
+新物件要先人工看過照片、補進 `output/*推廣準備/*照片來源分類.csv` 才會被挑中。
+
 ### 管理版密碼
 `104woo.html` 只存加鹽雜湊（`ADMIN_PW`）。更換請跑 `python set_admin_password.py`，不要手改。
 這道密碼只擋一般訪客：總覽頁是公開靜態網頁，資料都在原始碼裡，管理版的修改也只存在自己的瀏覽器。

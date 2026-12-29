@@ -29,6 +29,7 @@
 | 缺字地址 | 「？洲一街」→「塩洲一街」等 10 筆；照片底價印到兩位小數 | `8de0af6` |
 | 廣告標示 | 分享圖與分享文字加上拍次、開標日、公司名稱、統編、經紀人 | `483c244` |
 | 主機 | 搬到 Cloudflare Pages：`https://queen-of-auctions.pages.dev/104woo`，舊網址自動轉過去 | `d9efe2f` |
+| 推廣準備 | 點擊統計 `track.js`（待填 GA_ID）、貼文草稿 `make_posts.py`；使用者決定不去函詢問、直接開始推廣 | 見 git log |
 
 規則細節寫在 `CLAUDE.md`。上架程式的修改在 `法拍 104`（`4f36cfd` 起到當天最後一個 commit）。
 
