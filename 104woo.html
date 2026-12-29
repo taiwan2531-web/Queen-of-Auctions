@@ -1,6 +1,8 @@
 <meta charset="utf-8">
 <title>法拍女王_陳慧瑜_法拍物件總覽</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="嘉義、台南、高雄、屏東法拍屋物件總覽，可依縣市、底價、拍別與點交狀態篩選，查看開標日與底價。法拍女王陳慧瑜專業代標，未得標免付費，電話 0917-270-656。">
+<link rel="canonical" href="https://taiwan2531-web.github.io/Queen-of-Auctions/104woo.html">
 <style>
 :root{
   --bg:#F5F5F1; --surface:#FFFFFF; --ink:#22303A; --muted:#67717B;
@@ -1087,16 +1089,15 @@ function detailView(id){
 }
 
 /* ===================== 管理版密碼閘 ===================== */
-const ADMIN_HASH = 'b0cc4591ccf26a36ef761c0817062b9a3937d5c9ccb82247d11bd899c1ed2c37';
+// 只存加鹽雜湊，不存密碼。更換密碼請跑 set_admin_password.py，不要手改這行。
+const ADMIN_PW = {salt:'7f42ebd6386c87292327d69d94dabdd3', iter:600000, hash:'8cba340c2c574f4b653353ff29efe8fc79f94042fa855550e3a97ad085899740'};
 async function verifyAdminPw(pw){
-  try{
-    if(window.crypto && crypto.subtle){
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
-      const hex = [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
-      return hex === ADMIN_HASH;
-    }
-  }catch(e){}
-  return btoa(pw) === 'MjUzMTI1MzE=';   // 非安全環境（file://）備援
+  if(!pw) return false;
+  const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const salt = Uint8Array.from(ADMIN_PW.salt.match(/../g), h=>parseInt(h, 16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:ADMIN_PW.iter}, key, 256);
+  return hex(bits) === ADMIN_PW.hash;
 }
 function adminGateView(){
   app.innerHTML = `
@@ -1111,7 +1112,15 @@ function adminGateView(){
     </div>
   </div>`;
   const tryLogin = async ()=>{
-    if(await verifyAdminPw($('admPw').value)){
+    if(!(window.crypto && crypto.subtle)){   // 只有 https 或本機開啟時瀏覽器才提供
+      $('admErr').textContent = '請用 https 開頭的正式網址登入。';
+      return;
+    }
+    $('admGo').disabled = true;
+    const ok = await verifyAdminPw($('admPw').value).catch(()=>false);
+    if(!$('admGo')) return;                  // 等待期間已離開登入頁
+    $('admGo').disabled = false;
+    if(ok){
       sessionStorage.setItem('qa_admin_ok', '1');
       route();
     } else {

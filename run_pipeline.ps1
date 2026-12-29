@@ -252,7 +252,7 @@ if ($dirty) {
   # 原本只收 104woo.html 與 wNNN/index.html，漏掉 burn_price.ps1 產的
   # card.jpg／hero.jpg、local_voice_batch.py 產的 voice.mp3、以及底圖。
   # purge 刪一個資料夾時這些會全部以 ' D' 出現，一個都不收的話整批卡死。
-  $own = '^(104woo\.html|w\d+/(index\.html|card\.jpg|hero\.jpg|voice\.mp3|photo\.jpg|map\.jpg))$'
+  $own = '^(104woo\.html|sitemap\.xml|w\d+/(index\.html|card\.jpg|hero\.jpg|voice\.mp3|photo\.jpg|map\.jpg))$'
   # 哪些狀態碼算「產線做到一半」（2026-11-09 擴充）：
   #   ' M' 已追蹤被改、未 stage        'M ' 已 stage 未 commit
   #   'MM' stage 後又被改              ' D' 工作區刪除（purge 刪資料夾逾時）
@@ -418,6 +418,9 @@ Say '6. apply_price_images.ps1'
 Say '7. apply_swipe_nav.py'
 & $PY_CRAWL (Join-Path $SITE_REPO 'apply_swipe_nav.py'); NeedOk 'apply_swipe_nav'
 
+Say '7b. build_seo.py（搜尋摘要與網站地圖）'
+& $PY_CRAWL (Join-Path $SITE_REPO 'build_seo.py'); NeedOk 'build_seo'
+
 # ---------- 8. commit 主體（在語音之前，語音失敗時工作也已保住）----------
 Say '8. commit 主體'
 GitLogged @('add', '-A')
@@ -430,7 +433,7 @@ feat(items): 上架 $nAdd 筆新物件、就地更新 $nUpd 筆（自動排程�
 
 由 run_pipeline.ps1 自動執行，爬蟲檔 $($json.Name)。
 產線順序：publish_new → fix_city_labels → burn_price
-→ apply_price_images → apply_swipe_nav → local_voice_batch
+→ apply_price_images → apply_swipe_nav → build_seo → local_voice_batch
 
 Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
 "@
