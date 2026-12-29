@@ -4,8 +4,9 @@
 
 ## 專案簡介
 
-維運「👑 法拍女王 陳慧瑜」的法拍物件網站，發布於 GitHub Pages：
-<https://taiwan2531-web.github.io/Queen-of-Auctions/>
+維運「👑 法拍女王 陳慧瑜」的法拍物件網站，2026-12-29 起發布於 Cloudflare Pages：
+<https://queen-of-auctions.pages.dev/104woo>
+（舊的 GitHub Pages 網址會自動轉過去，不可關閉，已發出的短網址都靠它。）
 
 每筆物件是一個 `wNNN/` 資料夾（物件頁＋照片＋燒價圖＋真人克隆語音），
 總覽頁 `104woo.html` 內的 `BASE_ITEMS` 是**物件資料的唯一真理源**。
@@ -37,6 +38,13 @@
       `QueenOfAuctions-Publish`（每週三、六 09:07，含護欄；2026-09-05）
       skill `auction-publish` 保留為手動路徑。曾試過 Claude Code 排程，
       連續三次卡在權限確認什麼都沒做，改為純腳本後沒有權限層
+- [x] ~~內容正確性修正~~ → 同案號不同房子的底價互蓋、講稿唸法、點交說明、缺字地址（2026-12-29）
+- [x] ~~總覽頁體驗~~ → 保留篩選與位置、分批載入、上下物件跳過已下架（2026-12-29）
+- [x] ~~搜尋引擎收錄~~ → `build_seo.py`＋Google Search Console（2026-12-29 提交，收錄結果待看）
+- [x] ~~搬離 GitHub Pages~~ → Cloudflare Pages（2026-12-29）
+- [x] ~~排程結果推播~~ → Telegram（2026-12-29 設定完成）
+- [ ] KEN-PC 重灌後重建產線（步驟見 `handoff.md`、`docs/新電腦設定.md`）
+- [ ] 推廣：發佈第一批貼文、啟用 GA4、自有網域、LINE 官方帳號
 - [ ] 架構報告候選 B：頁面模板單一真理源（`build_page` 目前仍以某張物件頁為母版做字串替換）
 
 ## 資料夾結構
@@ -51,15 +59,17 @@ Queen-of-Auctions/
 ├── docs/新電腦設定.md       換機重建步驟（venv、GPU、路徑寫死之處）
 ├── 104woo-assets/           共用資源
 │   ├── delist.js            下架判定唯一真理源
-│   ├── swipe-nav.js         手機滑動切換（全部物件頁共用）
+│   ├── swipe-nav.js         手機滑動切換、上下物件跳過已下架（全部物件頁共用）
+│   ├── track.js             點擊統計（未填 GA_ID 前不啟用）
 │   ├── queen.png            人像（每一張物件頁都引用）
 │   ├── 白底.jpg             queen.png 的去背來源
 │   └── S__21946379.jpg      品牌宣傳圖
-├── wNNN/                    物件（526 筆，2026-09-17 現況；最新代號 w907）
+├── wNNN/                    物件（593 筆，2026-12-29 現況；最新代號 w1472）
 │   ├── index.html           物件頁（含 narrText 講稿）
 │   ├── photo.jpg / map.jpg  原始底圖（約 22% 無實景照，改用地圖）
 │   ├── card.jpg / hero.jpg  燒價圖（由 burn_price.ps1 生成）
 │   └── voice.mp3            陳慧瑜克隆語音
+├── functions/ 、404.html    Cloudflare Pages 用（語音分段下載、已下架頁）
 ├── voices/法拍女王 陳慧瑜/   參考音色（音色的唯一真理源）
 ├── obsidian/工作記錄.md      L3 詳細紀錄
 ├── output/                  生成檔（.gitignore；僅 price-overlay-preview.html 例外保存）
@@ -78,7 +88,7 @@ Queen-of-Auctions/
 | 層級 | 平台 | 位置 | 讀取時機 |
 |------|------|------|---------|
 | L1 | 本地（GDrive） | `G:\我的雲端硬碟\ai agent\Queen-of-Auctions`（`agents.md`＋`handoff.md`） | 每個 session |
-| L2 | GitHub | `taiwan2531-web/Queen-of-Auctions`（分支 `main`，GitHub Pages 由 main 發布） | 指定時 |
+| L2 | GitHub | `taiwan2531-web/Queen-of-Auctions`（分支 `main`，推送後 Cloudflare Pages 自動部署） | 指定時 |
 | L3 | Obsidian | `obsidian/工作記錄.md`（在 repo 內，非獨立 vault） | 有需要時 |
 
 **相關 repo**：`taiwan2531-web/104woo`（`G:\我的雲端硬碟\ai agent\法拍 104`）＝ 爬蟲＋上架產線。
