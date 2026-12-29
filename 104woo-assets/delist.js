@@ -15,6 +15,15 @@
 (function (global) {
   'use strict';
 
+  // 2026-12-29 網站由 GitHub Pages 搬到 Cloudflare Pages。
+  // 已發出去的 tinyurl 與分享連結仍指向舊網址，在這裡轉到新站的同一頁。
+  // 放在本檔是因為總覽與每張物件頁都已載入它，不必改動 593 頁。
+  if (typeof location !== 'undefined' && location.hostname === 'taiwan2531-web.github.io'
+      && location.pathname.indexOf('/Queen-of-Auctions/') === 0) {
+    location.replace('https://queen-of-auctions.pages.dev/'
+      + location.pathname.slice('/Queen-of-Auctions/'.length) + location.search + location.hash);
+  }
+
   var DELIST_HOURS = 3;
 
   // 內部：由 dateISO + time 算出開標時刻 Date；時間未知回退 17:00；無日期回 null

@@ -177,7 +177,7 @@ function Finish([int]$code, [string]$note) {
     $cfg = Read-TelegramEnv
     if (-not $cfg -or $cfg['NOTIFY_SUCCESS'] -ne '0') {
       $sum = Get-RunSummary $note
-      Send-Telegram ("✅ 法拍上架產線完成`n$sum`n時間：$now$mins`n`nhttps://taiwan2531-web.github.io/Queen-of-Auctions/104woo.html")
+      Send-Telegram ("✅ 法拍上架產線完成`n$sum`n時間：$now$mins`n`nhttps://queen-of-auctions.pages.dev/104woo")
     }
   }
   exit $code

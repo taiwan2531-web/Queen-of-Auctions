@@ -24,7 +24,7 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = Path(__file__).resolve().parent
-SITE = "https://taiwan2531-web.github.io/Queen-of-Auctions/"
+SITE = "https://queen-of-auctions.pages.dev/"  # 2026-12-29 由 GitHub Pages 搬到 Cloudflare Pages；換網域改這裡與 publish_new.py
 DRY = "--dry-run" in sys.argv
 BLOCK = re.compile(r"\n<!-- seo -->\n.*?\n<!-- /seo -->", re.S)
 ANCHOR = re.compile(r'<meta property="og:image" content="[^"]*">')
@@ -98,7 +98,9 @@ def main():
             f'<link rel="canonical" href="{url}">',
             f'<meta property="og:url" content="{url}">',
             "<!-- /seo -->"])
-        text, n = ANCHOR.subn(lambda m: m.group(0) + block, text, count=1)
+        # og:image 一併換成目前網址（舊頁面寫的是搬家前的）
+        img = lambda m: re.sub(r'content="https?://.*?/(w\d+/[^"]+)"', lambda k: f'content="{SITE}{k.group(1)}"', m.group(0))
+        text, n = ANCHOR.subn(lambda m: img(m) + block, text, count=1)
         og = f'<meta property="og:description" content="{html.escape(share_text(it))}">'
         text, n2 = OG_DESC.subn(lambda m: og, text, count=1)
         if n != 1 or n2 != 1:
@@ -111,7 +113,8 @@ def main():
 
     today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
     live = sorted((i for i in items if i["dateISO"] >= today), key=lambda i: int(i["code"][1:]))
-    urls = [f"{SITE}104woo.html"] + [f"{SITE}{i['code']}/" for i in live]
+    # Cloudflare 會把 104woo.html 轉到 104woo，網站地圖直接寫最終網址
+    urls = [f"{SITE}104woo"] + [f"{SITE}{i['code']}/" for i in live]
     sitemap = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
