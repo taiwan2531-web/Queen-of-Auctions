@@ -14,6 +14,7 @@
 ### 專案結構
 * `index.html`：物件總覽首頁。自動隱藏已過期的卡片。
 * `publisher.html`：發布與管理（下架）物件的網頁工具。
+* `google8acc266487c5127a.html`：Google Search Console 的擁有權驗證檔，🔴 不可刪除或改名（刪了會失去驗證）。
 * `template.html`：物件網頁的 HTML 模板，包含 `{{PLACEHOLDERS}}` 供發布工具替換。
 * `[物件代號]/`：發布後產生的物件資料夾（代號為 `wNNN`），內含：
   * `index.html`：物件頁
