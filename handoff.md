@@ -27,6 +27,8 @@
 | 搜尋引擎 | `build_seo.py`（摘要＋sitemap），已在 Google Search Console 驗證並提交 | `4eb0cd9` |
 | 管理密碼 | 改存加鹽雜湊；舊密碼仍在公開的 git 歷史裡 | `4eb0cd9` |
 | 缺字地址 | 「？洲一街」→「塩洲一街」等 10 筆；照片底價印到兩位小數 | `8de0af6` |
+| 廣告標示 | 分享圖與分享文字加上拍次、開標日、公司名稱、統編、經紀人 | `483c244` |
+| 主機 | 搬到 Cloudflare Pages：`https://queen-of-auctions.pages.dev/104woo`，舊網址自動轉過去 | `d9efe2f` |
 
 規則細節寫在 `CLAUDE.md`。上架程式的修改在 `法拍 104`（`4f36cfd` 起到當天最後一個 commit）。
 
@@ -47,6 +49,9 @@
 - 雲端語音 workflow 改為只能手動觸發
 
 ## 📱 排程結果會推到手機（Telegram，2026-12-14 起）
+
+🔴 **2026-12-29 查到：從來沒有設定完成。** `telegram.env` 是 0 位元組，12/16～12/26 每次都略過推播。
+在跑過 `telegram_setup.ps1` 之前，**收不到訊息不代表排程沒跑**，要看 `LAST-RESULT.txt`。
 
 每次排程跑完，啟動器會推一則訊息到 Telegram：
 

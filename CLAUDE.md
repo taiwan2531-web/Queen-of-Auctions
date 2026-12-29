@@ -170,6 +170,16 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
      一拍到二拍實測間隔約 21～35 天，爬蟲每 8～11 天跑一次，30 天足以涵蓋。
      過期物件本來就被 `delist.js` 藏起來不會出現在總覽，留著只佔空間、不影響版面。
 
+### 網站主機：Cloudflare Pages（2026-12-29 起）
+**正式網址 `https://queen-of-auctions.pages.dev/104woo`。** 搬家原因：GitHub Pages 條款不允許用來經營線上生意。
+* 推送到 `main` 就自動部署，約 1～4 分鐘；沒有建置指令，整個儲存庫直接發布。專案在使用者的 Cloudflare 帳號，名稱 `queen-of-auctions`。
+* 🔴 **GitHub Pages 不可關閉**：已發出去的 tinyurl 都指向舊的 `github.io`，靠 `delist.js` 開頭那段轉到新站同一頁。
+* 🔴 **`functions/[code]/voice.mp3.js` 不可刪**：Pages 靜態檔不支援分段下載，少了它 iPhone 播不出語音。
+* `404.html`：沒有這個檔，Cloudflare 會對不存在的網址回傳首頁，造成重複轉址。
+* 換網域要改：`法拍 104` 的 `publish_new.py` 與本專案 `build_seo.py` 的 `SITE`、`delist.js`、`404.html`、
+  `104woo.html`／`index.html` 的 `<head>`、`launch_pipeline.ps1`（改完要複製到 `%USERPROFILE%\Scripts\QueenOfAuctions\`），
+  以及 BASE_ITEMS 的 `full`。
+
 ### 搜尋引擎
 `sitemap.xml` 由 `build_seo.py` 產生，在 Google Search Console 提交過一次即可，之後 Google 會自己回來讀。
 `google8acc266487c5127a.html` 是 Search Console 的擁有權驗證檔，🔴 不可刪除或改名（刪了會失去驗證）。
