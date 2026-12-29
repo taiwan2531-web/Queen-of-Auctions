@@ -73,4 +73,13 @@
     if (document.body) applyToPage();
     else document.addEventListener('DOMContentLoaded', applyToPage);
   }
+
+  // 順便載入推廣成效統計（track.js 內沒填 GA_ID 就什麼都不做）。
+  // 同樣因為總覽與每張物件頁都已掛本檔，不必改動每一頁。
+  if (typeof document !== 'undefined' && document.currentScript && document.head) {
+    var tr = document.createElement('script');
+    tr.async = true;
+    tr.src = document.currentScript.src.replace(/delist\.js.*$/, 'track.js');
+    document.head.appendChild(tr);
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -184,6 +184,11 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
 `sitemap.xml` 由 `build_seo.py` 產生，在 Google Search Console 提交過一次即可，之後 Google 會自己回來讀。
 `google8acc266487c5127a.html` 是 Search Console 的擁有權驗證檔，🔴 不可刪除或改名（刪了會失去驗證）。
 
+### 推廣成效統計（GA4，尚未啟用）
+程式在 `104woo-assets/track.js`，由 `delist.js` 載入。`GA_ID` 留空就完全不送資料；填入 GA4 評估 ID（`G-` 開頭）即啟用，
+會記錄瀏覽量與 `line_click`／`phone_click`／`voice_play`（帶物件代號）。只在正式網址執行，管理版不計入。
+🔴 啟用時要同時在總覽頁尾加上使用 Google Analytics 與 Cookie 的說明。換網域時 `track.js` 的 `HOST` 也要改。
+
 ### 管理版密碼
 `104woo.html` 只存加鹽雜湊（`ADMIN_PW`）。更換請跑 `python set_admin_password.py`，不要手改。
 這道密碼只擋一般訪客：總覽頁是公開靜態網頁，資料都在原始碼裡，管理版的修改也只存在自己的瀏覽器。
