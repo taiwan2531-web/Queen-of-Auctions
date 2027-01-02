@@ -110,18 +110,23 @@ function Get-RunSummary([string]$note) {
   if ($note -notmatch '\.log$') { return '' }
   $stem = [IO.Path]::GetFileNameWithoutExtension($note)
   $dir  = 'G:\我的雲端硬碟\ai agent\Queen-of-Auctions\output\pipeline-logs'
-  $add = 0; $upd = 0; $pur = 0
+  $add = 0; $upd = 0; $pur = 0; $ask = ''
   try {
     $s = Get-Content -LiteralPath (Join-Path $dir "$stem.stats.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     # added／updated 跑完是代號陣列；只跑到 dry-run（無異動）時是整數 0
     $add = if ($s.added -is [array]) { $s.added.Count } elseif ($s.added) { [int]$s.added } else { 0 }
     $upd = if ($s.updated -is [array]) { $s.updated.Count } elseif ($s.updated) { [int]$s.updated } else { 0 }
+    # 要由人查公告的物件（publish_new.py 的 need_check）。104 上找不到不一定是停拍，所以不自動下架
+    $miss = @($s.missing | Where-Object { $_ }); $unsure = @($s.unsure | Where-Object { $_ })
+    if ($miss.Count -gt 30)   { $ask += "`n`n⚠ 104 上找不到 $($miss.Count) 筆，數量異常，可能是爬蟲沒抓完整" }
+    elseif ($miss.Count)      { $ask += "`n`n⚠ 104 上找不到，請查公告是不是停拍或拍定：$($miss -join '、')" }
+    if ($unsure.Count)        { $ask += "`n`n⚠ 看不出有沒有登記，請查公告：$($unsure -join '、')" }
   } catch { }
   try {
     $p = Get-Content -LiteralPath (Join-Path $dir "$stem.purge.json") -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($p.done) { $pur = [int]$p.purge }
   } catch { }
-  return "新增 $add｜更新 $upd｜清除 $pur"
+  return "新增 $add｜更新 $upd｜清除 $pur$ask"
 }
 
 function Finish([int]$code, [string]$note) {

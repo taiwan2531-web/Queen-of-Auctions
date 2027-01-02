@@ -207,7 +207,9 @@ def correct(it):
     it.update(areas(it))
     it.update(auction(it))
     it["unit"] = unit_price(it)
-    feat = AREA_WORDS.sub(lambda m: area_words(it), str(it.get("feat") or ""))
+    feat = str(it.get("feat") or "")
+    if it.get("bld"):
+        feat = AREA_WORDS.sub(lambda m: area_words(it), feat)
     if it.get("aucText"):
         now = "公告應買中" if is_offer(it) else it["aucText"].strip("第") + "破盤價機會"
         feat = AUC_FEAT.sub(now, feat)
@@ -223,8 +225,10 @@ def area_rows(it):
     land = f"／土地 {it['land']} 坪" if it.get("land") else ""
     unit = f' <span class="sub">（單價約 {it["unit"]} 萬/坪）</span>' if it.get("unit") else ""
     reg = it.get("reg")
+    if not it.get("bld"):                        # 只拍土地
+        return f"<dt>登記面積</dt><dd>{land[1:] or '—'}</dd>"
     if reg is None:
-        return (f"<dt>建物面積</dt><dd>建物 {it.get('bld') or '—'} 坪{land}"
+        return (f"<dt>建物面積</dt><dd>建物 {it['bld']} 坪{land}"
                 ' <span class="sub">（有沒有登記，以法院公告為準）</span></dd>')
     built = f"建物 {reg} 坪" if reg else "建物未辦保存登記"
     out = f"<dt>登記面積</dt><dd>{built}{land}{unit}</dd>"
@@ -285,7 +289,7 @@ def page(it, t):
     put(r"(?<=<li><b>投標時限：</b>).*?(?=</li>)", limit)
 
     m = re.search(r'(?<=<span id="narrText" hidden>).*?(?=</span>)', t, re.S)
-    say = AREA_WORDS.sub(lambda _: area_words(it, say=True), m.group(0))
+    say = AREA_WORDS.sub(lambda _: area_words(it, say=True), m.group(0)) if it.get("bld") else m.group(0)
     _, mo, d = (int(x) for x in it["dateISO"].split("-"))
     when = f"{OFFER}，期限到{mo}月{d}號" if is_offer(it) else f"{mo}月{d}號{auc_of(it)}"
     say, n = re.subn(r"(?:公告應買，期限到)?\d+月\d+號(?:第[一-龥]拍|(?:公告)?應買)?(?=，底價)", when, say, count=1)
@@ -311,7 +315,7 @@ def main():
             continue                             # 已經下架的不動；重新排拍時日期會更新，到時再改
         code, before = it["code"], dict(it)
         correct(it)
-        if it.get("reg") is None:
+        if it.get("reg") is None and it.get("bld"):
             ask.append(code)
         f = REPO / code / "index.html"
         try:

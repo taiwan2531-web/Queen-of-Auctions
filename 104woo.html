@@ -1013,8 +1013,9 @@ function detailView(id){
   const offer = isOffer(i), day = esc(i.dateISO ?? '—');
   const land = i.land != null && i.land !== '' ? `／土地 ${i.land} 坪` : '';
   const unit = i.unit != null && i.unit !== '' ? ` <span class="sub">（單價約 ${i.unit} 萬/坪）</span>` : '';
-  const areaRows = i.reg == null
-    ? `<dt>建物面積</dt><dd>建物 ${i.bld ?? '—'} 坪${land}${unit} <span class="sub">（有沒有登記，以法院公告為準）</span></dd>`
+  const areaRows = i.bld == null || i.bld === '' ? `<dt>登記面積</dt><dd>${land.slice(1) || '—'}</dd>`
+    : i.reg == null
+    ? `<dt>建物面積</dt><dd>建物 ${i.bld} 坪${land}${unit} <span class="sub">（有沒有登記，以法院公告為準）</span></dd>`
     : `<dt>登記面積</dt><dd>${i.reg ? `建物 ${i.reg} 坪` : '建物未辦保存登記'}${land}${unit}</dd>`
       + (i.unreg || i.addOn ? `<dt>未保存登記面積</dt><dd>${i.unreg ? `${i.unreg} 坪` : '有增建，面積請看法院公告'}</dd>` : '');
   const openAt = !i.time ? '' : `　${esc(i.time)} ` + (i.openTime ? `起投標，${i.openTime} 開標` : i.court ? '起投標，開標時間請看公告' : '開標');
