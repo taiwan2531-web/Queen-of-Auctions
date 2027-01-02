@@ -43,6 +43,7 @@
 - [x] ~~搜尋引擎收錄~~ → `build_seo.py`＋Google Search Console（2026-12-29 提交，收錄結果待看）
 - [x] ~~搬離 GitHub Pages~~ → Cloudflare Pages（2026-12-29）
 - [x] ~~排程結果推播~~ → Telegram（2026-12-29 設定完成）
+- [x] ~~坪數、公告應買、金拍時間等寫成和公告相符~~ → `item_facts.py`（2027-01-02）
 - [ ] KEN-PC 重灌後重建產線（步驟見 `handoff.md`、`docs/新電腦設定.md`）
 - [ ] 推廣：發佈第一批貼文、啟用 GA4、自有網域、LINE 官方帳號
 - [ ] 架構報告候選 B：頁面模板單一真理源（`build_page` 目前仍以某張物件頁為母版做字串替換）
@@ -100,7 +101,7 @@ Queen-of-Auctions/
 - **只能有一份 clone**。2026-08-22 前 Google Drive 上有兩份同一 repo 的工作區，
   導致其中一份落後 61 個 commit 而無人察覺。收工時 `handoff.md` 的「更新者 @ 電腦名」欄位就是防這件事的。
 - **產線有固定執行順序**（見 CLAUDE.md）：`fix_city_labels.py` 必須早於語音生成，
-  因為它會改動 `narrText` 講稿。
+  因為它和接著跑的 `item_facts.py` 都會改動 `narrText` 講稿。
 - 上架前**必做重複比對**；同案號視情況「就地更新」而非開新代號，以免既有 tinyurl 失效。
 - 兩支 `.ps1` 含中文，必須存成 **UTF-8 with BOM**（PowerShell 5.1 否則會用 ANSI 讀而解析失敗）。
   其餘 `.md`／`.py` 一律 **UTF-8 無 BOM**。

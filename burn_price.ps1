@@ -280,6 +280,9 @@ foreach ($it in $items) {
   $iso = [string](Get-Prop $it 'dateISO')
   $day = if ($iso -match '^(\d{4})-(\d{2})-(\d{2})$') { "$($Matches[1])/$([int]$Matches[2])/$([int]$Matches[3]) 開標" } else { '' }
   $when = (@([string](Get-Prop $it 'auc'), $day) | Where-Object { $_ }) -join '　'
+  # 公告應買，或公告的拍次和來源不同的，照 item_facts.py 寫好的文字
+  $fixed = [string](Get-Prop $it 'when')
+  if ($fixed) { $when = $fixed }
 
   $img = [System.Drawing.Image]::FromFile($src)
   try {

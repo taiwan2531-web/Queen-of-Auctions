@@ -27,7 +27,7 @@
 | 檔案 | 尺寸 | 樣式 | 用途 |
 |------|------|------|------|
 | `card.jpg` | 660×340 | 右下角深藍價格牌＋金色數字（圖檔內 48px＝畫面 24px） | 總覽卡片（BASE_ITEMS 的 `thumb`） |
-| `hero.jpg` | 1422×840 | 底部漸層＋拍次與開標日＋超大白字底價＋單價＋經紀業名稱、統編、經紀人（底價在圖檔內 108px＝畫面約 72px） | 物件頁大圖、`og:image`、頁內詳細頁（`hero`） |
+| `hero.jpg` | 1422×840 | 底部漸層＋拍次與開標日＋超大白字底價＋單價（有未保存登記的不印）＋經紀業名稱、統編、經紀人（底價在圖檔內 108px＝畫面約 72px） | 物件頁大圖、`og:image`、頁內詳細頁（`hero`） |
 
 > 字級換算：`card.jpg` 660 寬，卡片最窄（330px）時以 0.5 倍顯示；`hero.jpg` 1422 寬，
 > 版面寬 948px 時以 0.667 倍顯示。要調字級改 `burn_price.ps1` 的 `Draw-BadgeA`／`Draw-BandB`
@@ -37,7 +37,7 @@
 
 **新物件上架後務必補跑**（都可重複執行、只讀原始底圖，隨時可刪衍生檔還原）：
 ```
-python fix_city_labels.py                # 先修縣市標籤（會改講稿，必須早於語音生成）
+python fix_city_labels.py                # 先修縣市標籤，接著自動跑 item_facts.py（都會改講稿，必須早於語音生成）
 powershell -File burn_price.ps1          # 生成 card.jpg / hero.jpg（-Force 可全部重做）
 powershell -File apply_price_images.ps1  # 網頁改指向燒價圖（-WhatIf 可先預覽）
 python apply_swipe_nav.py                # 掛上手機滑動切換（見下節）
@@ -74,6 +74,24 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
 2. **導覽連結名稱同步**：物件改名時，相鄰兩頁的「上物件／下物件」連結仍寫著舊名稱，這段每次都會校正。
 > ⚠ 兩支 `.ps1` 含中文，必須存成 **UTF-8 with BOM**，否則 PowerShell 5.1 會用 ANSI 讀而解析失敗。
 > 底價若有異動，重跑 `burn_price.ps1 -Force` 重新生成即可。
+
+### 🔴 來源資料不能照抄的地方（2027-01-02 起）
+廣告要和事實相符，寫錯可罰 6 萬到 30 萬元。下面幾種由 `item_facts.py` 自動改正，欄位意思見 `CONTEXT.md`：
+
+| 來源的寫法 | 事實 | 改成 |
+|---|---|---|
+| 建坪 | 含沒登記的面積。有 190 筆這樣，`w1198` 寫 809.2 坪，登記是 0 | 登記、未保存登記分開寫，不顯示單價 |
+| 開標時間 `00:00` | 公告應買，日期是期限，不開標 | 公告應買、應買期限 |
+| 案號有「金」，10:30 開標 | 台灣金融資產服務公司辦理，10:30 起投標、11:00 開標，地點不在法院 | 兩個時間和投標地點都寫 |
+| 地圖查不到學校、商店 | 不等於沒有 | 「地圖資料沒有列出，請以現場為準」，不寫「無」 |
+
+**要由人查公告的，程式不猜：**
+* **看不出有沒有登記**：執行時會列出代號。查到後寫進 `item_facts.py` 的 `AREA_CHECK`。
+* **公告的拍次和來源不同**：寫進 `item_facts.py` 的 `AUC_FIX`，要連開標日一起寫。
+* **停拍、拍定**：寫進 `104woo-assets/delist.js` 的 `STOPPED`，再跑 `build_seo.py`。
+
+改完規則先跑 `python test_item_facts.py`。這一步接在 `fix_city_labels.py` 後面，不寫在 `run_pipeline.ps1`，
+是因為排程讀完自己才 `git pull`，改 `run_pipeline.ps1` 要到下一次排程才生效。
 
 ### 地址缺字（來源網站存不下罕用字）
 「塩洲一街」在來源會變成「？洲一街」。`publish_new.py` 讀檔時由 `LOST_CHARS` 補回，
@@ -160,7 +178,8 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
 
 ### 物件生命週期：下架與刪除
 1. **下架**：開標時刻 ＋ **3 小時** 自動下架（規則唯一真理源：`104woo-assets/delist.js`）。
-   開標時間為 `00:00`／空／無法解析時視為「時間未知」，保守以當日 **17:00** 起算。
+   開標時間為 `00:00`（公告應買）／空／無法解析時，以當日 **17:00** 起算。
+   停拍、拍定的另外列在 `delist.js` 的 `STOPPED`，由人查過公告才加（見 `CONTEXT.md`「停拍名單」）。
 2. **刪除**：下架後再滿 **30 天**（2026-08-22 由 7 天改）即刪除該物件（資料夾＋總覽 BASE_ITEMS 資料），
    並自動修補相鄰物件的導覽鏈。
    * 執行：`python purge_expired.py --dry-run`（先預覽）→ `python purge_expired.py --push`
@@ -222,6 +241,7 @@ python build_seo.py                      # 搜尋摘要＋sitemap.xml（內容�
 > 參考音色 `voices/法拍女王 陳慧瑜/`（`ref_voice.wav` ＋ `prompt.txt`）在 repo 內，是音色的唯一真理源。
 講稿改了、要替**已有語音**的物件重做時，用 `--codes-file 清單.txt`（代號以空白或換行分隔）。
 新檔生成成功才覆蓋舊檔，不要先刪 `voice.mp3`——刪了到做完之前，線上會是沒有語音的狀態。
+例外是舊語音唸錯事實（面積、拍次、日期）：`item_facts.py` 會直接刪掉，補做之前由瀏覽器唸新講稿。
 
 `local_voice_batch.py` 會掃出所有缺 `voice.mp3` 的物件，模型只載入一次，逐筆生成並每 10 筆 commit，最後自動 push。
 

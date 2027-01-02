@@ -21,6 +21,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from item_facts import area_words, date_words
+
 sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = Path(__file__).resolve().parent
@@ -73,18 +75,12 @@ def stop_reason(it, stopped):
 STOP_TEXT = {"停拍": "本物件已停拍", "拍定": "本物件已經拍定", "待確認": "本物件暫停刊登"}
 
 
-def auc_of(it):
-    """公告寫的拍次和來源網站不同時用 aucText；auc 是來源的寫法，留給上架程式比對"""
-    return it.get("aucText") or it["auc"]
-
-
 def describe(it):
-    y, m, d = it["dateISO"].split("-")
-    bits = [f"{it['addr']}法拍屋", f"{auc_of(it)} {y}/{int(m)}/{int(d)} 開標"]
+    bits = [f"{it['addr']}法拍屋", date_words(it)]
     if it.get("price"):
         bits.append(f"底價 {number(it['price'])} 萬")
     if it.get("bld"):
-        bits.append(f"建坪 {number(it['bld'])} 坪")
+        bits.append(area_words(it))
     if it.get("hand"):
         bits.append(it["hand"])
     return "，".join(bits) + f"。{FIRM} 陳慧瑜專業代標，電話 0917-270-656。"
@@ -92,8 +88,7 @@ def describe(it):
 
 def share_text(it):
     """LINE／FB 分享時縮圖下方的文字。底價只對這一拍有效，拍次與開標日排最前面。"""
-    y, m, d = it["dateISO"].split("-")
-    bits = [f"{auc_of(it)} {y}/{int(m)}/{int(d)} 開標"]
+    bits = [date_words(it)]
     if it.get("price"):
         bits.append(f"底價 {number(it['price'])} 萬")
     if it.get("hand"):

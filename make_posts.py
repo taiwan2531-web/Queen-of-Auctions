@@ -10,7 +10,8 @@
 """
 import argparse, csv, datetime, glob, json, os, re, shutil, sys
 
-from build_seo import auc_of, read_stopped, stop_reason
+from build_seo import read_stopped, stop_reason
+from item_facts import area_words, auc_of, clock, is_offer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://queen-of-auctions.pages.dev/"
@@ -51,11 +52,16 @@ def item_text(n, i):
     d = datetime.date.fromisoformat(i["dateISO"])
     name = i["name"] + (f"「{i['comm']}」" if i.get("comm") else "")
     biz = "｜登記商業用" if "商業用" in i["detail"].splitlines()[0] and "住商用" not in i["detail"].splitlines()[0] else ""
-    t = (i.get("time") or "").replace("：", ":")
-    t = f" {t}" if re.fullmatch(r"\d{1,2}:\d{2}", t) and t != "00:00" else ""
+    day = f"{d.month}/{d.day}({'一二三四五六日'[d.weekday()]})"
+    if is_offer(i):
+        when = f"應買期限到 {day}"
+    elif i.get("openTime"):
+        when = f"{day} {clock(i)} 起投標，{i['openTime']} 開標"
+    else:
+        when = " ".join(x for x in (day, clock(i), "開標") if x)
     return (f"【{n}】{name}\n"
-            f"拍賣底價 {num(i['price'])} 萬｜{auc_of(i)}｜{d.month}/{d.day}({'一二三四五六日'[d.weekday()]}){t} 開標\n"
-            f"建坪 {i['bld']} 坪｜{i['floor']}｜{i['hand']}{biz}\n"
+            f"拍賣底價 {num(i['price'])} 萬｜{auc_of(i)}｜{when}\n"
+            f"{area_words(i)}｜{i['floor']}｜{i['hand']}{biz}\n"
             f"{SITE}{i['code']}/")
 
 

@@ -160,3 +160,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # 接著把坪數、公告應買、金拍等改成和公告相符的寫法，這步也會改講稿，一樣要早於照片和語音。
+    # 接在這裡而不是寫進 run_pipeline.ps1，是因為排程讀完自己才 git pull，改那邊要到下一次才生效。
+    import item_facts
+    item_facts.main()
