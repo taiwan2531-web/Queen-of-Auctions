@@ -45,7 +45,8 @@ $f="G:\我的雲端硬碟\ai agent\Queen-of-Auctions\launch_pipeline.ps1"; $e=$n
 Copy-Item $f "$env:USERPROFILE\Scripts\QueenOfAuctions\" -Force
 ```
 
-這一次會比平常多跑約 4 小時（241 段語音，一段約 1 分鐘），**跑完之前不要關機，也不要重灌**。
+這一次會比平常多跑 2～4 小時（241 段語音，12/29 夜間一段約 30 秒，12/30 和 1/2 白天約 1 分鐘），
+**跑完之前不要關機，也不要重灌**。
 
 ### 2026-12-29：網站優化三批（全部已上線）
 
