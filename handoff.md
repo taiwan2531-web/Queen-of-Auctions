@@ -6,7 +6,7 @@
 
 **產線穩定運轉中，沒有做一半的東西。** 12/30、1/2 兩次排程都完成上架、語音和清除。
 2027-01-02 把物件內容改成和公告相符，也改了上架程式（下一節）。
-🔴 **1/6（三）09:07 是改版後第一次排程，之前要先在 KEN-PC 做三個步驟，跑完要看結果。**
+🔴 **1/6（三）09:07 是改版後第一次排程，之前要先在 KEN-PC 做四個步驟，跑完要看結果。**
 
 - 11/9 關掉 `core.fsmonitor` 之後，到 12/26 為止的每次執行都**沒有觸發自我修復**，
   也沒有出現 fsmonitor 警告——漏檔問題視為已解決。
@@ -30,19 +30,30 @@
 規則在 `CLAUDE.md`「來源資料不能照抄的地方」，欄位在 `CONTEXT.md`。改過的 241 筆語音已刪除，
 排程會自動重做，在那之前網頁改用瀏覽器朗讀。
 
-### 🔴 1/6（三）09:07 之前，在 KEN-PC 做三個步驟
+### 🔴 1/6（三）09:07 之前，在 KEN-PC 做四個步驟
 
-網站已經改好，不做也不會被蓋回去；做了，新上架的物件才不會再用地址猜位置，手機也才會收到要查公告的名單。
+網站已經改好，不做也不會被蓋回去。做了，新上架的物件才不會再用地址猜位置，手機也才會收到要查公告的名單。
+
+這次是在 Ubuntu 上改的，沒有 PowerShell 可以測，所以先做第 2、3 步。**這兩步不對，要在 09:07 之前修好**：
+排程會自動拉到同一份 `burn_price.ps1`，出錯就會停在第 5 步。
 
 ```powershell
 # 1. 更新兩個 repo
-git -C "G:\我的雲端硬碟\ai agent\Queen-of-Auctions" pull --ff-only
-git -C "G:\我的雲端硬碟\ai agent\法拍 104" pull --ff-only
-# 2. 檢查啟動器的語法，要顯示 0（這次是在 Ubuntu 上改的，沒有 PowerShell 可以測）
-$f="G:\我的雲端硬碟\ai agent\Queen-of-Auctions\launch_pipeline.ps1"; $e=$null
-[void][Management.Automation.Language.Parser]::ParseFile($f,[ref]$null,[ref]$e); $e.Count
-# 3. 顯示 0 才複製
-Copy-Item $f "$env:USERPROFILE\Scripts\QueenOfAuctions\" -Force
+$q = 'G:\我的雲端硬碟\ai agent\Queen-of-Auctions'
+git -C $q pull --ff-only
+git -C 'G:\我的雲端硬碟\ai agent\法拍 104' pull --ff-only
+
+# 2. 檢查語法，兩行都要是 0
+foreach ($n in 'launch_pipeline.ps1', 'burn_price.ps1') { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile("$q\$n", [ref]$null, [ref]$e); "$n $($e.Count)" }
+
+# 3. 在暫存資料夾試畫一張。不要直接在 repo 裡試，留下改動會讓排程一開始就停
+$t = "$env:TEMP\burn_test"; New-Item -ItemType Directory -Force $t | Out-Null
+Copy-Item "$q\104woo.html", "$q\w949" $t -Recurse -Force
+powershell -ExecutionPolicy Bypass -File "$q\burn_price.ps1" -Root $t -Only w949 -Force
+Invoke-Item "$t\w949\hero.jpg"      # 圖上要有「公告應買　期限到 2027/3/3」
+
+# 4. 都正常才複製啟動器
+Copy-Item "$q\launch_pipeline.ps1" "$env:USERPROFILE\Scripts\QueenOfAuctions\" -Force
 ```
 
 這一次會比平常多跑 2～4 小時（241 段語音，12/29 夜間一段約 30 秒，12/30 和 1/2 白天約 1 分鐘），
