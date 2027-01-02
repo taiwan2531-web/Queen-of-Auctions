@@ -39,10 +39,12 @@ DERIVED = ("reg", "unreg", "addOn", "aucText", "when", "openTime", "court")
 # 公告的拍次和來源不同：代號: (開標日, 公告上的拍次)。開標日一變就不再套用，不必手動移除
 AUC_FIX = {"w665": ("2027-01-06", "第六拍")}
 
-# 從建物明細看不出有沒有登記的物件。查過公告後，把「待查」改成「已登記」或「未登記」
+# 從建物明細看不出有沒有登記的物件。查過公告後，把「待查」改成「已登記」或「未登記」。
+# 本棟有登記、公告也寫明增建有幾坪的，直接寫增建的坪數
 AREA_CHECK = {
     "w403": "待查", "w923": "待查", "w1102": "待查", "w1259": "待查", "w1312": "待查", "w1432": "待查",
-    "w1354": "已登記", "w1374": "已登記",
+    "w1354": 95.5,                               # 增建 A、B、C 共 315.68 平方公尺
+    "w1374": "已登記",
 }
 
 # ---------- 坪數 ----------
@@ -86,7 +88,7 @@ def buildings(detail):
 
 
 def areas(it):
-    """回傳 reg（登記坪數）、unreg（未保存登記坪數）、addOn（有增建但沒寫面積）。
+    """回傳 reg（登記坪數）、unreg（未保存登記坪數）、addOn（沒寫面積的增建或未保存登記部分）。
     看不出有沒有登記時回傳空的 dict，畫面只寫「建物面積」。"""
     total = float(it.get("bld") or 0)
     checked = AREA_CHECK.get(it["code"])
@@ -101,14 +103,20 @@ def areas(it):
         if abs(reg + unreg - total) > 0.3:      # 和來源的合計對不上，代表明細沒拆對
             return {}
         if unreg < 0.1:
-            return {"reg": total, "addOn": True}
+            return {"reg": total, "addOn": "增建"}
         return {"reg": reg, "unreg": unreg}
+    if isinstance(checked, (int, float)):
+        return {"reg": total, "unreg": checked}
     if checked != "已登記":
         # 嘉義的「棟次」編號多半是沒登記的建物；來源沒有屋齡（age）的也可能是
         no_age = "age" in it and not re.search(r"[1-9]", str(it["age"] or ""))
         if no_age or "棟次" in str(it.get("detail")) or "未保存" in str(it.get("addr")):
             return {}
-    return {"reg": total}
+    # 這一棟有登記，但公告說連同沒登記的部分一起拍，又沒寫面積
+    note = re.sub(r"\s", "", str(it.get("detail")))
+    if INCLUDES.search(note):
+        return {"reg": total, "addOn": "未保存登記的部分"}
+    return {"reg": total, "addOn": "增建"} if "增建" in note else {"reg": total}
 
 
 def area_words(it, say=False, label="建坪"):
@@ -122,14 +130,14 @@ def area_words(it, say=False, label="建坪"):
     if reg is None:
         return "建物" + n(it["bld"])
     if it.get("addOn"):
-        return f"登記{label}{n(reg)}，另有增建"
+        return f"登記{label}{n(reg)}，另有{it['addOn']}"
     if not unreg:
         return label + n(reg)
     return f"登記{label}{n(reg)}，另有未保存登記{n(unreg)}" if reg else f"未保存登記建物{n(unreg)}"
 
 
 AREA_WORDS = re.compile(r"(?:登記建坪|建坪|未保存登記建物|建物)(?:約[\d.]+|不到1)坪"
-                        r"(?:，另有(?:增建|未保存登記(?:約[\d.]+|不到1)坪))?")
+                        r"(?:，另有(?:增建|未保存登記(?:的部分|(?:約[\d.]+|不到1)坪)))?")
 
 
 def unit_price(it):
@@ -233,7 +241,7 @@ def area_rows(it):
     built = f"建物 {reg} 坪" if reg else "建物未辦保存登記"
     out = f"<dt>登記面積</dt><dd>{built}{land}{unit}</dd>"
     if it.get("unreg") or it.get("addOn"):
-        more = f"{it['unreg']} 坪" if it.get("unreg") else "有增建，面積請看法院公告"
+        more = f"{it['unreg']} 坪" if it.get("unreg") else f"有{it['addOn']}，面積請看法院公告"
         out += f"\n        <dt>未保存登記面積</dt><dd>{more}</dd>"
     return out
 
