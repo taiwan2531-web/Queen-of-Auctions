@@ -42,7 +42,13 @@
     ['time="" 空值同樣回退 17:00：12:00 → 未過期',           Delist.isExpired(iso,'',      new Date(iso+'T12:00:00+08:00').getTime()), false],
     ['全形冒號 "14：30" 可解析：+4h → 已過期',               Delist.isExpired(iso,'14：30', startMs + 4*HOUR),                          true],
     ['無 dateISO → 不過期（保守顯示）', Delist.isExpired('', '14:30', startMs + 99*HOUR),             false],
-    ['DELIST_HOURS 常數 = 3',            Delist.DELIST_HOURS,                                          3]
+    ['DELIST_HOURS 常數 = 3',            Delist.DELIST_HOURS,                                          3],
+    ['停拍名單：日期相同 → 下架',         Delist.isOff('w1128','2027-01-06','10:30', new Date('2027-01-02T12:00:00+08:00').getTime()), true],
+    ['停拍名單：換了新的拍賣日 → 恢復',   Delist.isOff('w1128','2027-03-03','10:30', new Date('2027-01-02T12:00:00+08:00').getTime()), false],
+    ['不在名單上、還沒開標 → 不下架',     Delist.isOff('w0',   '2027-01-06','10:30', new Date('2027-01-02T12:00:00+08:00').getTime()), false],
+    ['不在名單上、開標超過 3 小時 → 下架', Delist.isOff('w0',   '2027-01-06','10:30', new Date('2027-01-06T13:31:00+08:00').getTime()), true],
+    ['停拍原因：拍定',                    Delist.stopReason('w433','2027-01-12'),                       '拍定'],
+    ['停拍原因：不在名單上是空字串',       Delist.stopReason('w0','2027-01-12'),                         '']
   ];
 
   var rows = document.getElementById('rows'), passed = 0;

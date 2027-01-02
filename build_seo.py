@@ -34,6 +34,9 @@ FIRM = "一零四高欣仲介經紀有限公司"
 FIRM_FULL = f"{FIRM}（統一編號 13197081）｜不動產經紀人 鄭淑靜(96)高市字第0330號"
 
 
+COVER = "104woo-assets/og-cover.jpg"
+
+
 def read(path):
     with open(path, encoding="utf-8", newline="") as f:
         return f.read()
@@ -56,9 +59,28 @@ def number(v):
     return f"{float(v):,.2f}".rstrip("0").rstrip(".")
 
 
+def read_stopped():
+    """停拍、拍定或查不到公告的物件；名單只放在 delist.js"""
+    js = read(REPO / "104woo-assets" / "delist.js")
+    return json.loads(re.search(r"var STOPPED = (\{.*?\});", js).group(1))
+
+
+def stop_reason(it, stopped):
+    date, why = stopped.get(it["code"], ("", ""))
+    return why if date == it["dateISO"] else ""
+
+
+STOP_TEXT = {"停拍": "本物件已停拍", "拍定": "本物件已經拍定", "待確認": "本物件暫停刊登"}
+
+
+def auc_of(it):
+    """公告寫的拍次和來源網站不同時用 aucText；auc 是來源的寫法，留給上架程式比對"""
+    return it.get("aucText") or it["auc"]
+
+
 def describe(it):
     y, m, d = it["dateISO"].split("-")
-    bits = [f"{it['addr']}法拍屋", f"{it['auc']} {y}/{int(m)}/{int(d)} 開標"]
+    bits = [f"{it['addr']}法拍屋", f"{auc_of(it)} {y}/{int(m)}/{int(d)} 開標"]
     if it.get("price"):
         bits.append(f"底價 {number(it['price'])} 萬")
     if it.get("bld"):
@@ -71,7 +93,7 @@ def describe(it):
 def share_text(it):
     """LINE／FB 分享時縮圖下方的文字。底價只對這一拍有效，拍次與開標日排最前面。"""
     y, m, d = it["dateISO"].split("-")
-    bits = [f"{it['auc']} {y}/{int(m)}/{int(d)} 開標"]
+    bits = [f"{auc_of(it)} {y}/{int(m)}/{int(d)} 開標"]
     if it.get("price"):
         bits.append(f"底價 {number(it['price'])} 萬")
     if it.get("hand"):
@@ -83,6 +105,7 @@ def main():
     src = read(REPO / "104woo.html")
     items = json.loads(re.search(r"const BASE_ITEMS = (\[.*?\]);\r?\nconst QUEEN_IMG", src, re.S).group(1))
 
+    stopped = read_stopped()
     changed = same = 0
     broken = []
     for it in items:
@@ -92,16 +115,23 @@ def main():
             continue
         text = BLOCK.sub("", read(page).replace("\r\n", "\n"))
         url = f"{SITE}{it['code']}/"
+        why = stop_reason(it, stopped)
+        desc, share = ((f"{STOP_TEXT[why]}。{FIRM_FULL}",) * 2) if why else (describe(it), share_text(it))
         block = "\n".join([
             "", "<!-- seo -->",
-            f'<meta name="description" content="{html.escape(describe(it))}">',
+            f'<meta name="description" content="{html.escape(desc)}">',
             f'<link rel="canonical" href="{url}">',
             f'<meta property="og:url" content="{url}">',
             "<!-- /seo -->"])
         # og:image 一併換成目前網址（舊頁面寫的是搬家前的）
         img = lambda m: re.sub(r'content="https?://.*?/(w\d+/[^"]+)"', lambda k: f'content="{SITE}{k.group(1)}"', m.group(0))
+        # 停拍的物件不能再分享印有開標日的圖，換成全站共用的封面
+        if why:
+            text = ANCHOR.sub(f'<meta property="og:image" content="{SITE}{COVER}">', text, count=1)
+        elif COVER in text:
+            text = ANCHOR.sub(f'<meta property="og:image" content="{SITE}{it["code"]}/hero.jpg">', text, count=1)
         text, n = ANCHOR.subn(lambda m: img(m) + block, text, count=1)
-        og = f'<meta property="og:description" content="{html.escape(share_text(it))}">'
+        og = f'<meta property="og:description" content="{html.escape(share)}">'
         text, n2 = OG_DESC.subn(lambda m: og, text, count=1)
         if n != 1 or n2 != 1:
             broken.append(it["code"])
@@ -112,7 +142,7 @@ def main():
             same += 1
 
     today = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
-    live = sorted((i for i in items if i["dateISO"] >= today), key=lambda i: int(i["code"][1:]))
+    live = sorted((i for i in items if i["dateISO"] >= today and not stop_reason(i, stopped)), key=lambda i: int(i["code"][1:]))
     # Cloudflare 會把 104woo.html 轉到 104woo，網站地圖直接寫最終網址
     urls = [f"{SITE}104woo"] + [f"{SITE}{i['code']}/" for i in live]
     sitemap = ('<?xml version="1.0" encoding="UTF-8"?>\n'

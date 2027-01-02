@@ -14,6 +14,7 @@
 |------|----------|----------|
 | 上架 | 批次產線生成物件頁並寫入 BASE_ITEMS | `publish_new.py` |
 | 下架 | 開標時刻 ＋ 3 小時（見「下架判定」） | `delist.js`（瀏覽器端即時判定） |
+| 停拍下架 | 官方公告停拍、拍定，或查不到公告（見「停拍名單」） | 人查過公告後，寫進 `delist.js` 的 `STOPPED` |
 | 刪除 | 下架後再滿 7 天 | `purge_expired.py`（需人為執行） |
 
 「下架」是**顯示層的即時判定**（不改資料）；「刪除」是**實際移除資料**（資料夾＋BASE_ITEMS），
@@ -26,12 +27,24 @@
 - **時間未知處理**：開標時間為 `00:00`、空值或無法解析時，視為「未知」，保守以當日 **17:00** 起算，避免在真正開標前就下架。
 - **時區**：固定台灣 `+08:00`。
 - **對外 interface**：
-  - `Delist.isExpired(dateISO, time, nowMs?)` — 純函式，回傳布林。總覽用它過濾卡片。
+  - `Delist.isExpired(dateISO, time, nowMs?)` — 純函式，回傳布林。
+  - `Delist.isOff(code, dateISO, time, nowMs?)` — 已過期，或在停拍名單裡。總覽和上／下物件用它過濾。
   - `Delist.applyToPage()` — 物件頁載入時讀 `<body data-auction / data-auction-time>`，過期則套 `expired` class、改標題。
 - **消費者**：`104woo.html`（總覽列表與詳細頁）＋每一張 `wNNN/index.html`（載入 `../104woo-assets/delist.js`）。
 - **測試**：`delist.test.html`（雙擊即跑，釘住規則與 `00:00` 邊界）。
 
 > 這個 seam 收斂前，同一規則曾散落於 `104woo.html`、`template.html`、410 張物件頁與生成器，出現「3 小時／3 天／1 天」三種互相矛盾的版本。deletion test：刪掉 `delist.js`，下架複雜度會重現在所有消費者——證明它 earning its keep。
+
+### 停拍名單（STOPPED）
+開標日還沒到，但官方公告已停拍、已拍定，或查不到公告的物件。名單是 `104woo-assets/delist.js` 裡的 `STOPPED`，格式是 `代號: [網站上的開標日, 原因]`，原因只能是 `停拍`、`拍定`、`待確認`。
+
+- **要有人看過公告才加**，不要由程式自動加。104 上找不到的物件不一定是停拍。
+- **重新排定拍賣後會自動恢復刊登**：開標日變了，就對不上名單裡的日期。
+- 名單上的物件不會出現在總覽、網站地圖和貼文草稿；物件頁只留名稱、說明和聯絡資訊（經紀業名稱必須留著）。
+- 改完要跑 `python build_seo.py`，搜尋摘要和分享文字才會跟著換。
+
+### 公告的拍次（aucText）
+來源網站寫的拍次和公告不同時，在 `BASE_ITEMS` 加 `aucText`，畫面一律用它。`auc` 不要改，`publish_new.py` 要拿它和來源比對，改了會被當成有新的拍賣。
 
 ### 生成器（Generator）
 把物件資料變成物件頁的東西。目前是 `publish_new.py`（位於「法拍 104」專案）批次產線，一次生成多筆 `wNNN` 物件頁。

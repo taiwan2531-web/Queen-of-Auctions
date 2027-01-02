@@ -57,7 +57,7 @@
       var a = linkOf(document, dir), step = dir === "prev" ? -1 : 1;
       if (!a) return;
       for (var j = at + step; j >= 0 && j < list.length; j += step) {
-        if (Delist.isExpired(list[j][2], list[j][3])) continue;
+        if (Delist.isOff(list[j][0], list[j][2], list[j][3])) continue;
         point(a, list[j][0], dir === "prev" ? "⬅ 上物件｜" + list[j][1] : "下物件｜" + list[j][1] + " ➡");
         return;
       }
@@ -77,7 +77,7 @@
       }).then(function (html) {
         var doc = new DOMParser().parseFromString(html, "text/html");
         var d = doc.body.dataset;
-        if (!Delist.isExpired(d.auction, d.auctionTime)) {
+        if (!Delist.isOff(code, d.auction, d.auctionTime)) {
           if (hops > 1) point(a, code, text);
           return;
         }

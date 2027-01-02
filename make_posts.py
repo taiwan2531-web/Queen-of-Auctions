@@ -10,6 +10,8 @@
 """
 import argparse, csv, datetime, glob, json, os, re, shutil, sys
 
+from build_seo import auc_of, read_stopped, stop_reason
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://queen-of-auctions.pages.dev/"
 FIRM = "一零四高欣仲介經紀有限公司（統一編號 13197081）｜不動產經紀人 鄭淑靜(96)高市字第0330號"
@@ -23,6 +25,7 @@ MAX_ITEMS = 4
 # 照片裡有小朋友等可辨識的人，不拿來宣傳
 SKIP = {"w1393"}
 OK_PHOTO = ("公司104浮水印", "相機日期戳")
+STOPPED = read_stopped()   # 已停拍、已拍定或查不到公告的，不寫進貼文
 
 
 def load_photos():
@@ -40,7 +43,7 @@ def num(p):
 
 def usable(i, photos, first_day):
     main = (i.get("detail") or "").splitlines()[:1]
-    return (i["code"] not in SKIP and i["dateISO"] >= first_day and i["hand"] == "有點交" and photos.get(i["code"]) in OK_PHOTO
+    return (i["code"] not in SKIP and not stop_reason(i, STOPPED) and i["dateISO"] >= first_day and i["hand"] == "有點交" and photos.get(i["code"]) in OK_PHOTO
             and main and "持分全" in main[0] and os.path.exists(os.path.join(ROOT, i["code"], "hero.jpg")))
 
 
@@ -51,7 +54,7 @@ def item_text(n, i):
     t = (i.get("time") or "").replace("：", ":")
     t = f" {t}" if re.fullmatch(r"\d{1,2}:\d{2}", t) and t != "00:00" else ""
     return (f"【{n}】{name}\n"
-            f"拍賣底價 {num(i['price'])} 萬｜{i['auc']}｜{d.month}/{d.day}({'一二三四五六日'[d.weekday()]}){t} 開標\n"
+            f"拍賣底價 {num(i['price'])} 萬｜{auc_of(i)}｜{d.month}/{d.day}({'一二三四五六日'[d.weekday()]}){t} 開標\n"
             f"建坪 {i['bld']} 坪｜{i['floor']}｜{i['hand']}{biz}\n"
             f"{SITE}{i['code']}/")
 
